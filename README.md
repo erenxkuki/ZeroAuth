@@ -5,6 +5,23 @@
 [![Next.js](https://img.shields.io/badge/Next.js-15-black.svg)](https://nextjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6.svg)](https://www.typescriptlang.org/)
 
+
+## Project Status — Abandoned
+
+ZeroAuth has been officially abandoned by its original creator.
+
+I built this project with my own time, effort, and dedication, but I have decided to discontinue development. The source code remains publicly available, and anyone is free to use, study, modify, or fork it under the terms of the license.
+
+**Important notice:**
+- This project is no longer maintained or supported by me.
+- I will not provide updates, bug fixes, troubleshooting, or support.
+- I am not responsible for how anyone uses, modifies, deploys, or redistributes this project, or for any outcomes resulting from that use.
+- The code is provided as-is, without any guarantee that it is secure, functional, or suitable for any particular purpose.
+
+Any continued development, hosting, deployment, or support is entirely the responsibility of whoever chooses to use or maintain their own copy.
+
+---
+
 **ZeroAuth** is an open-source, **100% Free Forever** authentication, licensing, and script-delivery platform built for Roblox Luau creators and developer communities. Host protected scripts, run checkpoint key systems, enforce SHA-256 hardware-ID (HWID) binding, obfuscate payloads with ZeroLua VM, and manage buyer keys directly through Discord — all self-hostable with zero paywalls.
 
 ---
