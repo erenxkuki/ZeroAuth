@@ -1,0 +1,710 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function isProjectOwner(projectId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/projects/$(projectId)) &&
+        get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid;
+    }
+
+    function isValidStringList(listVal, maxItems) {
+      return listVal is list && listVal.size() <= maxItems && (listVal.size() == 0 || listVal[0] is string);
+    }
+
+    function isValidPlan(data) {
+      return data.keys().hasAll([
+        'slug', 'name', 'tagline', 'monthlyPriceCents', 'maxProjects',
+        'maxKeysPerProject', 'monthlyRequestLimit', 'hwidResetCooldownHours',
+        'features', 'highlighted', 'sortOrder', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'slug', 'name', 'tagline', 'monthlyPriceCents', 'maxProjects',
+        'maxKeysPerProject', 'monthlyRequestLimit', 'hwidResetCooldownHours',
+        'features', 'highlighted', 'sortOrder', 'updatedAt'
+      ]) &&
+      data.slug in ['free', 'pro', 'business'] &&
+      data.name is string && data.name.size() >= 2 && data.name.size() <= 40 &&
+      data.tagline is string && data.tagline.size() >= 4 && data.tagline.size() <= 140 &&
+      data.monthlyPriceCents is int && data.monthlyPriceCents >= 0 && data.monthlyPriceCents <= 1000000 &&
+      data.maxProjects is int && data.maxProjects >= 1 && data.maxProjects <= 1000 &&
+      data.maxKeysPerProject is int && data.maxKeysPerProject >= 1 && data.maxKeysPerProject <= 1000000 &&
+      data.monthlyRequestLimit is int && data.monthlyRequestLimit >= 100 && data.monthlyRequestLimit <= 100000000 &&
+      data.hwidResetCooldownHours is int && data.hwidResetCooldownHours >= 0 && data.hwidResetCooldownHours <= 720 &&
+      data.features is list && data.features.size() >= 1 && data.features.size() <= 12 && data.features[0] is string &&
+      data.highlighted is bool &&
+      data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 10 &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+        'uid', 'email', 'displayName', 'role', 'planSlug', 'status', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'uid', 'email', 'displayName', 'company', 'role', 'planSlug', 'status',
+        'discordUserId', 'discordUsername', 'discordVerified', 'discordJoinedServer', 'discordLinkedAt',
+        'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.uid) &&
+      data.email is string && data.email.size() >= 3 && data.email.size() <= 180 &&
+      data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+      (!('company' in data) || (data.company is string && data.company.size() <= 80)) &&
+      (!('discordUserId' in data) || (data.discordUserId is string && (data.discordUserId.size() == 0 || (data.discordUserId.size() <= 24 && data.discordUserId.matches('^[0-9]{17,21}$'))))) &&
+      (!('discordUsername' in data) || (data.discordUsername is string && data.discordUsername.size() <= 64)) &&
+      (!('discordVerified' in data) || data.discordVerified is bool) &&
+      (!('discordJoinedServer' in data) || (data.discordJoinedServer is string && data.discordJoinedServer in ['none', 'main', 'backup'])) &&
+      (!('discordLinkedAt' in data) || (data.discordLinkedAt is string && data.discordLinkedAt.size() <= 40)) &&
+      data.role in ['developer', 'admin'] &&
+      data.planSlug in ['free', 'pro', 'business'] &&
+      data.status in ['active', 'suspended'] &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidSubscription(data) {
+      return data.keys().hasAll([
+        'userId', 'planSlug', 'status', 'billingCycle', 'monthlyPriceCents',
+        'maxProjects', 'maxKeysPerProject', 'monthlyRequestLimit',
+        'hwidResetCooldownHours', 'requestsUsedThisPeriod', 'cancelAtPeriodEnd',
+        'currentPeriodStart', 'currentPeriodEnd', 'providerCustomerId',
+        'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'userId', 'planSlug', 'status', 'billingCycle', 'monthlyPriceCents',
+        'maxProjects', 'maxKeysPerProject', 'monthlyRequestLimit',
+        'hwidResetCooldownHours', 'requestsUsedThisPeriod', 'cancelAtPeriodEnd',
+        'currentPeriodStart', 'currentPeriodEnd', 'providerCustomerId',
+        'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.userId) &&
+      data.planSlug in ['free', 'pro', 'business'] &&
+      data.status in ['active', 'trialing', 'past_due', 'canceled'] &&
+      data.billingCycle in ['monthly', 'annual', 'lifetime'] &&
+      data.monthlyPriceCents is int && data.monthlyPriceCents >= 0 && data.monthlyPriceCents <= 1000000 &&
+      data.maxProjects is int && data.maxProjects >= 1 && data.maxProjects <= 1000 &&
+      data.maxKeysPerProject is int && data.maxKeysPerProject >= 1 && data.maxKeysPerProject <= 1000000 &&
+      data.monthlyRequestLimit is int && data.monthlyRequestLimit >= 100 && data.monthlyRequestLimit <= 100000000 &&
+      data.hwidResetCooldownHours is int && data.hwidResetCooldownHours >= 0 && data.hwidResetCooldownHours <= 720 &&
+      data.requestsUsedThisPeriod is int && data.requestsUsedThisPeriod >= 0 && data.requestsUsedThisPeriod <= 1000000000 &&
+      data.cancelAtPeriodEnd is bool &&
+      data.currentPeriodStart is string && data.currentPeriodStart.size() <= 40 &&
+      data.currentPeriodEnd is string && data.currentPeriodEnd.size() <= 40 &&
+      data.providerCustomerId is string && data.providerCustomerId.size() <= 80 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidDiscordServerConfig(data) {
+      return data.keys().hasAll([
+        'mainGuildId', 'mainGuildName', 'mainInviteUrl', 'mainGuildStatus',
+        'backupGuildId', 'backupGuildName', 'backupInviteUrl',
+        'autoFailoverEnabled', 'botUsername', 'updatedBy', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'mainGuildId', 'mainGuildName', 'mainInviteUrl', 'mainGuildStatus',
+        'backupGuildId', 'backupGuildName', 'backupInviteUrl',
+        'autoFailoverEnabled', 'botUsername', 'updatedBy', 'updatedAt'
+      ]) &&
+      data.mainGuildId is string && (data.mainGuildId.size() == 0 || (data.mainGuildId.size() <= 24 && data.mainGuildId.matches('^[0-9]{17,21}$'))) &&
+      data.mainGuildName is string && data.mainGuildName.size() >= 1 && data.mainGuildName.size() <= 80 &&
+      data.mainInviteUrl is string && data.mainInviteUrl.size() <= 200 &&
+      data.mainGuildStatus in ['active', 'deleted', 'degraded'] &&
+      data.backupGuildId is string && (data.backupGuildId.size() == 0 || (data.backupGuildId.size() <= 24 && data.backupGuildId.matches('^[0-9]{17,21}$'))) &&
+      data.backupGuildName is string && data.backupGuildName.size() >= 1 && data.backupGuildName.size() <= 80 &&
+      data.backupInviteUrl is string && data.backupInviteUrl.size() <= 200 &&
+      data.autoFailoverEnabled is bool &&
+      data.botUsername is string && data.botUsername.size() >= 1 && data.botUsername.size() <= 64 &&
+      isValidId(data.updatedBy) &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll([
+        'ownerId', 'name', 'slug', 'description', 'hwidLockEnabled',
+        'maxDevicesPerKey', 'hwidResetCooldownHours', 'apiKeyPrefix',
+        'apiKeyHash', 'isActive', 'totalKeys', 'totalRequests', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'ownerId', 'name', 'slug', 'description', 'hwidLockEnabled',
+        'maxDevicesPerKey', 'hwidResetCooldownHours', 'apiKeyPrefix',
+        'apiKeyHash', 'isActive', 'totalKeys', 'totalRequests',
+        'antiFetchEnabled', 'blockBrowserFetchers', 'blockProxyRelays',
+        'requireChallengeHandshake', 'autoQuarantineThreshold',
+        'deployTokenPrefix', 'deployTokenHash', 'allowedDeployIps',
+        'blockedIpHashes', 'runtimeVars', 'keySystemConfig', 'robloxGuiConfig', 'discordBotConfig',
+        'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerId) &&
+      data.name is string && data.name.size() >= 2 && data.name.size() <= 64 &&
+      data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 64 && data.slug.matches('^[a-z0-9\\-]+$') &&
+      data.description is string && data.description.size() <= 240 &&
+      data.hwidLockEnabled is bool &&
+      data.maxDevicesPerKey is int && data.maxDevicesPerKey >= 1 && data.maxDevicesPerKey <= 25 &&
+      data.hwidResetCooldownHours is int && data.hwidResetCooldownHours >= 0 && data.hwidResetCooldownHours <= 720 &&
+      data.apiKeyPrefix is string && data.apiKeyPrefix.size() >= 8 && data.apiKeyPrefix.size() <= 24 &&
+      data.apiKeyHash is string && data.apiKeyHash.size() == 64 && data.apiKeyHash.matches('^[a-f0-9]{64}$') &&
+      data.isActive is bool &&
+      data.totalKeys is int && data.totalKeys >= 0 && data.totalKeys <= 10000000 &&
+      data.totalRequests is int && data.totalRequests >= 0 && data.totalRequests <= 1000000000 &&
+      (!('antiFetchEnabled' in data) || data.antiFetchEnabled is bool) &&
+      (!('blockBrowserFetchers' in data) || data.blockBrowserFetchers is bool) &&
+      (!('blockProxyRelays' in data) || data.blockProxyRelays is bool) &&
+      (!('requireChallengeHandshake' in data) || data.requireChallengeHandshake is bool) &&
+      (!('autoQuarantineThreshold' in data) || (data.autoQuarantineThreshold is int && data.autoQuarantineThreshold >= 0 && data.autoQuarantineThreshold <= 100)) &&
+      (!('deployTokenPrefix' in data) || (data.deployTokenPrefix is string && data.deployTokenPrefix.size() <= 24)) &&
+      (!('deployTokenHash' in data) || (data.deployTokenHash is string && (data.deployTokenHash.size() == 0 || (data.deployTokenHash.size() == 64 && data.deployTokenHash.matches('^[a-f0-9]{64}$'))))) &&
+      (!('allowedDeployIps' in data) || isValidStringList(data.allowedDeployIps, 20)) &&
+      (!('blockedIpHashes' in data) || isValidStringList(data.blockedIpHashes, 50)) &&
+      (!('runtimeVars' in data) || (data.runtimeVars is map && data.runtimeVars.size() <= 20)) &&
+      (!('keySystemConfig' in data) || (data.keySystemConfig is map && data.keySystemConfig.size() <= 20)) &&
+      (!('robloxGuiConfig' in data) || (data.robloxGuiConfig is map && data.robloxGuiConfig.size() <= 12)) &&
+      (!('discordBotConfig' in data) || (data.discordBotConfig is map && data.discordBotConfig.size() <= 8)) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidLicenseKey(data) {
+      return data.keys().hasAll([
+        'projectId', 'ownerId', 'keyCode', 'label', 'type', 'status',
+        'durationDays', 'expiresAt', 'redeemedAt', 'maxDevices', 'note',
+        'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'projectId', 'ownerId', 'keyCode', 'label', 'type', 'status',
+        'durationDays', 'expiresAt', 'redeemedAt', 'maxDevices', 'note',
+        'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.projectId) &&
+      isValidId(data.ownerId) &&
+      data.keyCode is string && data.keyCode.size() >= 8 && data.keyCode.size() <= 64 && data.keyCode.matches('^[A-Z0-9\\-_]+$') &&
+      data.label is string && data.label.size() <= 80 &&
+      data.type in ['permanent', 'timed', 'subscription'] &&
+      data.status in ['active', 'revoked', 'expired'] &&
+      data.durationDays is int && data.durationDays >= 0 && data.durationDays <= 3650 &&
+      data.expiresAt is string && data.expiresAt.size() <= 40 &&
+      data.redeemedAt is string && data.redeemedAt.size() <= 40 &&
+      data.maxDevices is int && data.maxDevices >= 1 && data.maxDevices <= 25 &&
+      data.note is string && data.note.size() <= 240 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidHwidBinding(data) {
+      return data.keys().hasAll([
+        'projectId', 'ownerId', 'keyId', 'keyCode', 'hwidHash',
+        'deviceLabel', 'osInfo', 'status', 'resetCount', 'lastResetAt',
+        'lastVerifiedAt', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'projectId', 'ownerId', 'keyId', 'keyCode', 'hwidHash',
+        'deviceLabel', 'osInfo', 'status', 'resetCount', 'lastResetAt',
+        'lastVerifiedAt', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.projectId) &&
+      isValidId(data.ownerId) &&
+      isValidId(data.keyId) &&
+      data.keyCode is string && data.keyCode.size() >= 8 && data.keyCode.size() <= 64 && data.keyCode.matches('^[A-Z0-9\\-_]+$') &&
+      data.hwidHash is string && data.hwidHash.size() >= 16 && data.hwidHash.size() <= 128 && data.hwidHash.matches('^[a-f0-9]+$') &&
+      data.deviceLabel is string && data.deviceLabel.size() >= 1 && data.deviceLabel.size() <= 80 &&
+      data.osInfo is string && data.osInfo.size() <= 80 &&
+      data.status in ['bound', 'reset'] &&
+      data.resetCount is int && data.resetCount >= 0 && data.resetCount <= 1000 &&
+      data.lastResetAt is string && data.lastResetAt.size() <= 40 &&
+      data.lastVerifiedAt is timestamp &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidRequestLog(data) {
+      return data.keys().hasAll([
+        'projectId', 'ownerId', 'keyId', 'keyCodePreview', 'endpoint',
+        'outcome', 'errorCode', 'hwidHash', 'latencyMs', 'source', 'createdAt'
+      ]) && data.keys().hasOnly([
+        'projectId', 'ownerId', 'keyId', 'keyCodePreview', 'endpoint',
+        'outcome', 'errorCode', 'hwidHash', 'latencyMs', 'source', 'createdAt'
+      ]) &&
+      isValidId(data.projectId) &&
+      isValidId(data.ownerId) &&
+      data.keyId is string && data.keyId.size() <= 128 &&
+      data.keyCodePreview is string && data.keyCodePreview.size() <= 32 &&
+      data.endpoint is string && data.endpoint.size() >= 1 && data.endpoint.size() <= 64 &&
+      data.outcome in [
+        'success', 'invalid_key', 'expired', 'revoked',
+        'hwid_mismatch', 'device_limit', 'rate_limited',
+        'fetcher_blocked', 'proxy_blocked', 'replay_blocked'
+      ] &&
+      data.errorCode is string && data.errorCode.size() <= 48 &&
+      data.hwidHash is string && data.hwidHash.size() <= 128 &&
+      data.latencyMs is int && data.latencyMs >= 0 && data.latencyMs <= 60000 &&
+      data.source in ['sandbox', 'api'] &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidScriptRelease(data) {
+      return data.keys().hasAll([
+        'projectId', 'ownerId', 'version', 'changelog',
+        'scriptContent', 'checksumSha256', 'isActive', 'deploySource',
+        'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'projectId', 'ownerId', 'version', 'changelog',
+        'scriptContent', 'checksumSha256', 'isActive', 'deploySource',
+        'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.projectId) &&
+      isValidId(data.ownerId) &&
+      data.version is string && data.version.size() >= 1 && data.version.size() <= 32 &&
+      data.changelog is string && data.changelog.size() <= 240 &&
+      data.scriptContent is string && data.scriptContent.size() >= 1 && data.scriptContent.size() <= 750000 &&
+      data.checksumSha256 is string && data.checksumSha256.size() == 64 && data.checksumSha256.matches('^[a-f0-9]{64}$') &&
+      data.isActive is bool &&
+      data.deploySource in ['console', 'ci_action'] &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidSecurityEvent(data) {
+      return data.keys().hasAll([
+        'projectId', 'ownerId', 'eventType', 'severity',
+        'reasonCode', 'ipHash', 'userAgentPreview', 'endpoint',
+        'blocked', 'createdAt'
+      ]) && data.keys().hasOnly([
+        'projectId', 'ownerId', 'eventType', 'severity',
+        'reasonCode', 'ipHash', 'userAgentPreview', 'endpoint',
+        'blocked', 'createdAt'
+      ]) &&
+      isValidId(data.projectId) &&
+      isValidId(data.ownerId) &&
+      data.eventType in [
+        'fetcher_blocked', 'proxy_relay_blocked', 'replay_attack',
+        'challenge_failed', 'ip_quarantined', 'deploy_pushed'
+      ] &&
+      data.severity in ['low', 'medium', 'high', 'critical'] &&
+      data.reasonCode is string && data.reasonCode.size() >= 1 && data.reasonCode.size() <= 64 &&
+      data.ipHash is string && data.ipHash.size() <= 128 &&
+      data.userAgentPreview is string && data.userAgentPreview.size() <= 120 &&
+      data.endpoint is string && data.endpoint.size() >= 1 && data.endpoint.size() <= 64 &&
+      data.blocked is bool &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidHostedScript(data) {
+      return data.keys().hasAll([
+        'projectId', 'ownerId', 'name', 'slug', 'language', 'version',
+        'scriptContent', 'checksumSha256', 'requireKey', 'antiFetchEnabled',
+        'isActive', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'projectId', 'ownerId', 'name', 'slug', 'language', 'version',
+        'scriptContent', 'checksumSha256', 'requireKey', 'antiFetchEnabled',
+        'isActive', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.projectId) &&
+      isValidId(data.ownerId) &&
+      data.name is string && data.name.size() >= 2 && data.name.size() <= 64 &&
+      data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 64 && data.slug.matches('^[a-z0-9\\-]+$') &&
+      data.language in ['lua', 'luau', 'typescript', 'javascript', 'python'] &&
+      data.version is string && data.version.size() >= 1 && data.version.size() <= 32 &&
+      data.scriptContent is string && data.scriptContent.size() >= 1 && data.scriptContent.size() <= 750000 &&
+      data.checksumSha256 is string && data.checksumSha256.size() == 64 && data.checksumSha256.matches('^[a-f0-9]{64}$') &&
+      data.requireKey is bool &&
+      data.antiFetchEnabled is bool &&
+      data.isActive is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidServiceIncident(data) {
+      return data.keys().hasAll([
+        'title', 'component', 'severity', 'status', 'summary',
+        'affectedSubdomain', 'createdBy', 'startedAt', 'resolvedAt',
+        'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'title', 'component', 'severity', 'status', 'summary',
+        'affectedSubdomain', 'createdBy', 'startedAt', 'resolvedAt',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.title is string && data.title.size() >= 4 && data.title.size() <= 120 &&
+      data.component in [
+        'api_gateway', 'roblox_loader', 'hwid_engine',
+        'anti_fetch_shield', 'turnstile_gate', 'docs_portal', 'status_monitor'
+      ] &&
+      data.severity in ['minor', 'major', 'critical', 'maintenance'] &&
+      data.status in ['investigating', 'identified', 'monitoring', 'resolved'] &&
+      data.summary is string && data.summary.size() >= 4 && data.summary.size() <= 500 &&
+      data.affectedSubdomain is string && data.affectedSubdomain.size() <= 80 &&
+      isValidId(data.createdBy) &&
+      data.startedAt is string && data.startedAt.size() <= 40 &&
+      data.resolvedAt is string && data.resolvedAt.size() <= 40 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    // Connection test path
+    match /test/{docId} {
+      allow get: if isSignedIn();
+      allow list, write: if false;
+    }
+
+    // Subscription plans (authenticated reads, admin-only writes)
+    match /plans/{planId} {
+      allow get: if isSignedIn() && isValidId(planId);
+      allow list: if isSignedIn() && resource.data.slug in ['free', 'pro', 'business'];
+      allow create: if isAdmin() && isValidId(planId) && isValidPlan(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(planId) &&
+        isValidPlan(incoming()) &&
+        incoming().slug == existing().slug &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'tagline', 'monthlyPriceCents', 'maxProjects',
+          'maxKeysPerProject', 'monthlyRequestLimit', 'hwidResetCooldownHours',
+          'features', 'highlighted', 'sortOrder', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(planId);
+    }
+
+    // Public Service Incidents (public non-PII status transparency; admin-only writes)
+    match /service_incidents/{incidentId} {
+      allow get: if isValidId(incidentId);
+      allow list: if true;
+      allow create: if isAdmin() &&
+        isValidId(incidentId) &&
+        isValidServiceIncident(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(incidentId) &&
+        isValidServiceIncident(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'component', 'severity', 'status', 'summary',
+          'affectedSubdomain', 'resolvedAt', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(incidentId);
+    }
+
+    // Admins lookup (read-only self or admin)
+    match /admins/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list, write: if false;
+    }
+
+    // User profiles (PII isolated)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin() && resource.data.uid is string;
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().role == 'developer' &&
+        incoming().planSlug == 'free' &&
+        incoming().status == 'active' &&
+        (!('discordVerified' in incoming()) || incoming().discordVerified == false) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'planSlug', 'status', 'displayName', 'company', 'discordUserId', 'discordUsername', 'discordVerified', 'discordJoinedServer', 'discordLinkedAt', 'updatedAt'])) ||
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'company', 'updatedAt'])) ||
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['discordUserId', 'discordUsername', 'discordVerified', 'discordJoinedServer', 'discordLinkedAt', 'updatedAt']))
+        );
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // User Subscriptions (owner read/cancel toggle, admin-controlled tier/quotas)
+    match /subscriptions/{subscriptionId} {
+      allow get: if isSignedIn() && isValidId(subscriptionId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() &&
+        isValidId(subscriptionId) &&
+        subscriptionId == request.auth.uid &&
+        isValidSubscription(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().planSlug == 'free' &&
+        incoming().status == 'active' &&
+        incoming().monthlyPriceCents == 0 &&
+        incoming().maxProjects == 100 &&
+        incoming().maxKeysPerProject == 50000 &&
+        incoming().monthlyRequestLimit == 5000000 &&
+        incoming().hwidResetCooldownHours == 0 &&
+        incoming().requestsUsedThisPeriod == 0 &&
+        incoming().cancelAtPeriodEnd == false &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(subscriptionId) &&
+        isValidSubscription(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'planSlug', 'status', 'billingCycle', 'monthlyPriceCents',
+            'maxProjects', 'maxKeysPerProject', 'monthlyRequestLimit',
+            'hwidResetCooldownHours', 'requestsUsedThisPeriod',
+            'cancelAtPeriodEnd', 'currentPeriodStart', 'currentPeriodEnd',
+            'providerCustomerId', 'updatedAt'
+          ])) ||
+          (existing().userId == request.auth.uid &&
+            existing().status != 'canceled' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['cancelAtPeriodEnd', 'updatedAt']))
+        );
+      allow delete: if isAdmin() && isValidId(subscriptionId);
+    }
+
+    // Discord Server & Failover Config (authenticated read, admin-only write)
+    match /discord_config/{configId} {
+      allow get: if isSignedIn() && isValidId(configId);
+      allow list: if false;
+      allow create: if isAdmin() &&
+        isValidId(configId) &&
+        isValidDiscordServerConfig(incoming()) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(configId) &&
+        isValidDiscordServerConfig(incoming()) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'mainGuildId', 'mainGuildName', 'mainInviteUrl', 'mainGuildStatus',
+          'backupGuildId', 'backupGuildName', 'backupInviteUrl',
+          'autoFailoverEnabled', 'botUsername', 'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(configId);
+    }
+
+    // Projects
+    match /projects/{projectId} {
+      allow get: if isSignedIn() && isValidId(projectId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() &&
+        isValidId(projectId) &&
+        isValidProject(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(projectId) &&
+        isValidProject(incoming()) &&
+        (existing().ownerId == request.auth.uid || isAdmin()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Action: Edit settings
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'slug', 'description', 'hwidLockEnabled',
+            'maxDevicesPerKey', 'hwidResetCooldownHours', 'isActive', 'updatedAt'
+          ]) ||
+          // Action: Rotate API credential
+          incoming().diff(existing()).affectedKeys().hasOnly(['apiKeyPrefix', 'apiKeyHash', 'updatedAt']) ||
+          // Action: Update counters
+          incoming().diff(existing()).affectedKeys().hasOnly(['totalKeys', 'totalRequests', 'updatedAt']) ||
+          // Action: Update Anti-Fetch & Proxy defense policies
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'antiFetchEnabled', 'blockBrowserFetchers', 'blockProxyRelays',
+            'requireChallengeHandshake', 'autoQuarantineThreshold',
+            'blockedIpHashes', 'updatedAt'
+          ]) ||
+          // Action: Rotate CI/CD deploy token & IP allowlist
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'deployTokenPrefix', 'deployTokenHash', 'allowedDeployIps', 'updatedAt'
+          ]) ||
+          // Action: Update runtime variables
+          incoming().diff(existing()).affectedKeys().hasOnly(['runtimeVars', 'updatedAt']) ||
+          // Action: Update Key System checkpoints and Roblox GUI customization
+          incoming().diff(existing()).affectedKeys().hasOnly(['keySystemConfig', 'robloxGuiConfig', 'updatedAt']) ||
+          // Action: Update Discord Bot server and owner-only permissions config
+          incoming().diff(existing()).affectedKeys().hasOnly(['discordBotConfig', 'updatedAt'])
+        );
+      allow delete: if isVerifiedUser() && isValidId(projectId) && (existing().ownerId == request.auth.uid || isAdmin());
+
+      // Keys subcollection
+      match /keys/{keyId} {
+        allow get: if isSignedIn() && isValidId(projectId) && isValidId(keyId) && (isProjectOwner(projectId) || isAdmin());
+        allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if isVerifiedUser() &&
+          isValidId(projectId) &&
+          isValidId(keyId) &&
+          isValidLicenseKey(incoming()) &&
+          incoming().projectId == projectId &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isProjectOwner(projectId);
+        allow update: if isVerifiedUser() &&
+          isValidId(projectId) &&
+          isValidId(keyId) &&
+          isValidLicenseKey(incoming()) &&
+          (isProjectOwner(projectId) || isAdmin()) &&
+          incoming().projectId == existing().projectId &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().keyCode == existing().keyCode &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time && (
+            // Action: Revoke / restore / expire status
+            (existing().status != 'expired' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+            // Action: Update metadata / note / maxDevices
+            incoming().diff(existing()).affectedKeys().hasOnly(['label', 'note', 'maxDevices', 'expiresAt', 'updatedAt']) ||
+            // Action: Redeem key
+            incoming().diff(existing()).affectedKeys().hasOnly(['redeemedAt', 'expiresAt', 'status', 'updatedAt'])
+          );
+        allow delete: if isVerifiedUser() && isValidId(projectId) && isValidId(keyId) && (isProjectOwner(projectId) || isAdmin());
+      }
+
+      // HWIDs subcollection
+      match /hwids/{hwidId} {
+        allow get: if isSignedIn() && isValidId(projectId) && isValidId(hwidId) && (isProjectOwner(projectId) || isAdmin());
+        allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if isVerifiedUser() &&
+          isValidId(projectId) &&
+          isValidId(hwidId) &&
+          isValidHwidBinding(incoming()) &&
+          incoming().projectId == projectId &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().lastVerifiedAt == request.time &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isProjectOwner(projectId);
+        allow update: if isVerifiedUser() &&
+          isValidId(projectId) &&
+          isValidId(hwidId) &&
+          isValidHwidBinding(incoming()) &&
+          (isProjectOwner(projectId) || isAdmin()) &&
+          incoming().projectId == existing().projectId &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().keyId == existing().keyId &&
+          incoming().keyCode == existing().keyCode &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time && (
+            // Action: Reset HWID binding
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'resetCount', 'lastResetAt', 'updatedAt']) ||
+            // Action: Re-bind or verify device
+            incoming().diff(existing()).affectedKeys().hasOnly(['hwidHash', 'deviceLabel', 'osInfo', 'status', 'lastVerifiedAt', 'updatedAt'])
+          );
+        allow delete: if isVerifiedUser() && isValidId(projectId) && isValidId(hwidId) && (isProjectOwner(projectId) || isAdmin());
+      }
+
+      // Request Logs subcollection (append-only)
+      match /logs/{logId} {
+        allow get: if isSignedIn() && isValidId(projectId) && isValidId(logId) && (isProjectOwner(projectId) || isAdmin());
+        allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if isVerifiedUser() &&
+          isValidId(projectId) &&
+          isValidId(logId) &&
+          isValidRequestLog(incoming()) &&
+          incoming().projectId == projectId &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          isProjectOwner(projectId);
+        allow update: if false;
+        allow delete: if isVerifiedUser() && isValidId(projectId) && isValidId(logId) && (isProjectOwner(projectId) || isAdmin());
+      }
+
+      // Protected Script Releases subcollection
+      match /releases/{releaseId} {
+        allow get: if isSignedIn() && isValidId(projectId) && isValidId(releaseId) && (isProjectOwner(projectId) || isAdmin());
+        allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if isVerifiedUser() &&
+          isValidId(projectId) &&
+          isValidId(releaseId) &&
+          isValidScriptRelease(incoming()) &&
+          incoming().projectId == projectId &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isProjectOwner(projectId);
+        allow update: if isVerifiedUser() &&
+          isValidId(projectId) &&
+          isValidId(releaseId) &&
+          isValidScriptRelease(incoming()) &&
+          (isProjectOwner(projectId) || isAdmin()) &&
+          incoming().projectId == existing().projectId &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['isActive', 'changelog', 'updatedAt']);
+        allow delete: if isVerifiedUser() && isValidId(projectId) && isValidId(releaseId) && (isProjectOwner(projectId) || isAdmin());
+      }
+
+      // Hosted Scripts subcollection
+      match /scripts/{scriptId} {
+        allow get: if isSignedIn() && isValidId(projectId) && isValidId(scriptId) && (isProjectOwner(projectId) || isAdmin());
+        allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if isVerifiedUser() &&
+          isValidId(projectId) &&
+          isValidId(scriptId) &&
+          isValidHostedScript(incoming()) &&
+          incoming().projectId == projectId &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isProjectOwner(projectId);
+        allow update: if isVerifiedUser() &&
+          isValidId(projectId) &&
+          isValidId(scriptId) &&
+          isValidHostedScript(incoming()) &&
+          (isProjectOwner(projectId) || isAdmin()) &&
+          incoming().projectId == existing().projectId &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'slug', 'language', 'version', 'scriptContent',
+            'checksumSha256', 'requireKey', 'antiFetchEnabled', 'isActive', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedUser() && isValidId(projectId) && isValidId(scriptId) && (isProjectOwner(projectId) || isAdmin());
+      }
+
+      // Anti-Fetch Security Events subcollection (append-only)
+      match /security_events/{eventId} {
+        allow get: if isSignedIn() && isValidId(projectId) && isValidId(eventId) && (isProjectOwner(projectId) || isAdmin());
+        allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if isVerifiedUser() &&
+          isValidId(projectId) &&
+          isValidId(eventId) &&
+          isValidSecurityEvent(incoming()) &&
+          incoming().projectId == projectId &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          isProjectOwner(projectId);
+        allow update: if false;
+        allow delete: if isVerifiedUser() && isValidId(projectId) && isValidId(eventId) && (isProjectOwner(projectId) || isAdmin());
+      }
+    }
+  }
+}

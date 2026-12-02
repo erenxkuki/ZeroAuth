@@ -1,0 +1,6 @@
+{
+  "name": "ZeroAuth",
+  "description": "Authentication infrastructure for developers — license key management, HWID locking, and fast script verification.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

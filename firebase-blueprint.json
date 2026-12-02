@@ -1,0 +1,653 @@
+{
+  "entities": {
+    "Plan": {
+      "title": "Subscription Plan",
+      "description": "Configurable ZeroAuth subscription tier limits and pricing metadata.",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "enum": ["free", "pro", "business"],
+          "maxLength": 32
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "tagline": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 140
+        },
+        "monthlyPriceCents": { "type": "number" },
+        "maxProjects": { "type": "number" },
+        "maxKeysPerProject": { "type": "number" },
+        "monthlyRequestLimit": { "type": "number" },
+        "hwidResetCooldownHours": { "type": "number" },
+        "features": { "type": "array" },
+        "highlighted": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "slug",
+        "name",
+        "tagline",
+        "monthlyPriceCents",
+        "maxProjects",
+        "maxKeysPerProject",
+        "monthlyRequestLimit",
+        "hwidResetCooldownHours",
+        "features",
+        "highlighted",
+        "sortOrder",
+        "updatedAt"
+      ]
+    },
+    "UserProfile": {
+      "title": "Developer User Profile",
+      "description": "Private developer account profile isolated to the owner and admins.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "email": { "type": "string", "maxLength": 180 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "company": { "type": "string", "maxLength": 80 },
+        "role": { "type": "string", "enum": ["developer", "admin"] },
+        "planSlug": { "type": "string", "enum": ["free", "pro", "business"] },
+        "status": { "type": "string", "enum": ["active", "suspended"] },
+        "discordUserId": {
+          "type": "string",
+          "pattern": "^[0-9]{17,21}$",
+          "maxLength": 24
+        },
+        "discordUsername": { "type": "string", "maxLength": 64 },
+        "discordVerified": { "type": "boolean" },
+        "discordJoinedServer": {
+          "type": "string",
+          "enum": ["none", "main", "backup"],
+          "maxLength": 16
+        },
+        "discordLinkedAt": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "role",
+        "planSlug",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Subscription": {
+      "title": "User Subscription",
+      "description": "Developer subscription lifecycle, billing cycle, and enforced plan quota snapshot.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "planSlug": {
+          "type": "string",
+          "enum": ["free", "pro", "business"],
+          "maxLength": 32
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "trialing", "past_due", "canceled"],
+          "maxLength": 24
+        },
+        "billingCycle": {
+          "type": "string",
+          "enum": ["monthly", "annual", "lifetime"],
+          "maxLength": 24
+        },
+        "monthlyPriceCents": { "type": "number" },
+        "maxProjects": { "type": "number" },
+        "maxKeysPerProject": { "type": "number" },
+        "monthlyRequestLimit": { "type": "number" },
+        "hwidResetCooldownHours": { "type": "number" },
+        "requestsUsedThisPeriod": { "type": "number" },
+        "cancelAtPeriodEnd": { "type": "boolean" },
+        "currentPeriodStart": { "type": "string", "maxLength": 40 },
+        "currentPeriodEnd": { "type": "string", "maxLength": 40 },
+        "providerCustomerId": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "planSlug",
+        "status",
+        "billingCycle",
+        "monthlyPriceCents",
+        "maxProjects",
+        "maxKeysPerProject",
+        "monthlyRequestLimit",
+        "hwidResetCooldownHours",
+        "requestsUsedThisPeriod",
+        "cancelAtPeriodEnd",
+        "currentPeriodStart",
+        "currentPeriodEnd",
+        "providerCustomerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DiscordServerConfig": {
+      "title": "Discord Server & Failover Config",
+      "description": "Main and backup Discord guild IDs, invite links, and automatic failover policy for account verification.",
+      "type": "object",
+      "properties": {
+        "mainGuildId": { "type": "string", "maxLength": 24 },
+        "mainGuildName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "mainInviteUrl": { "type": "string", "maxLength": 200 },
+        "mainGuildStatus": { "type": "string", "enum": ["active", "deleted", "degraded"] },
+        "backupGuildId": { "type": "string", "maxLength": 24 },
+        "backupGuildName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "backupInviteUrl": { "type": "string", "maxLength": 200 },
+        "autoFailoverEnabled": { "type": "boolean" },
+        "botUsername": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "updatedBy": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "mainGuildId",
+        "mainGuildName",
+        "mainInviteUrl",
+        "mainGuildStatus",
+        "backupGuildId",
+        "backupGuildName",
+        "backupInviteUrl",
+        "autoFailoverEnabled",
+        "botUsername",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "Project": {
+      "title": "Authentication Project",
+      "description": "Developer script project with HWID policy, anti-fetch shield, deploy token, and runtime variables.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "name": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "slug": {
+          "type": "string",
+          "pattern": "^[a-z0-9\\-]+$",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "description": { "type": "string", "maxLength": 240 },
+        "hwidLockEnabled": { "type": "boolean" },
+        "maxDevicesPerKey": { "type": "number" },
+        "hwidResetCooldownHours": { "type": "number" },
+        "apiKeyPrefix": { "type": "string", "minLength": 8, "maxLength": 24 },
+        "apiKeyHash": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "minLength": 64,
+          "maxLength": 64
+        },
+        "isActive": { "type": "boolean" },
+        "totalKeys": { "type": "number" },
+        "totalRequests": { "type": "number" },
+        "antiFetchEnabled": { "type": "boolean" },
+        "blockBrowserFetchers": { "type": "boolean" },
+        "blockProxyRelays": { "type": "boolean" },
+        "requireChallengeHandshake": { "type": "boolean" },
+        "autoQuarantineThreshold": { "type": "number" },
+        "deployTokenPrefix": { "type": "string", "maxLength": 24 },
+        "deployTokenHash": { "type": "string", "maxLength": 64 },
+        "allowedDeployIps": { "type": "array" },
+        "blockedIpHashes": { "type": "array" },
+        "runtimeVars": { "type": "object" },
+        "keySystemConfig": { "type": "object" },
+        "robloxGuiConfig": { "type": "object" },
+        "discordBotConfig": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "slug",
+        "description",
+        "hwidLockEnabled",
+        "maxDevicesPerKey",
+        "hwidResetCooldownHours",
+        "apiKeyPrefix",
+        "apiKeyHash",
+        "isActive",
+        "totalKeys",
+        "totalRequests",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LicenseKey": {
+      "title": "License Key",
+      "description": "Script authentication license key scoped to a project.",
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "keyCode": {
+          "type": "string",
+          "pattern": "^[A-Z0-9\\-_]+$",
+          "minLength": 8,
+          "maxLength": 64
+        },
+        "label": { "type": "string", "maxLength": 80 },
+        "type": { "type": "string", "enum": ["permanent", "timed", "subscription"] },
+        "status": { "type": "string", "enum": ["active", "revoked", "expired"] },
+        "durationDays": { "type": "number" },
+        "expiresAt": { "type": "string", "maxLength": 40 },
+        "redeemedAt": { "type": "string", "maxLength": 40 },
+        "maxDevices": { "type": "number" },
+        "note": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "projectId",
+        "ownerId",
+        "keyCode",
+        "label",
+        "type",
+        "status",
+        "durationDays",
+        "expiresAt",
+        "redeemedAt",
+        "maxDevices",
+        "note",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "HwidBinding": {
+      "title": "HWID Binding",
+      "description": "Hardware device fingerprint bound to a license key.",
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "keyId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "keyCode": {
+          "type": "string",
+          "pattern": "^[A-Z0-9\\-_]+$",
+          "minLength": 8,
+          "maxLength": 64
+        },
+        "hwidHash": {
+          "type": "string",
+          "pattern": "^[a-f0-9]+$",
+          "minLength": 16,
+          "maxLength": 128
+        },
+        "deviceLabel": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "osInfo": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["bound", "reset"] },
+        "resetCount": { "type": "number" },
+        "lastResetAt": { "type": "string", "maxLength": 40 },
+        "lastVerifiedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "projectId",
+        "ownerId",
+        "keyId",
+        "keyCode",
+        "hwidHash",
+        "deviceLabel",
+        "osInfo",
+        "status",
+        "resetCount",
+        "lastResetAt",
+        "lastVerifiedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RequestLog": {
+      "title": "Authentication Request Log",
+      "description": "Immutable verification and redemption telemetry entry scoped to a project.",
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "keyId": { "type": "string", "maxLength": 128 },
+        "keyCodePreview": { "type": "string", "maxLength": 32 },
+        "endpoint": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "outcome": {
+          "type": "string",
+          "enum": [
+            "success",
+            "invalid_key",
+            "expired",
+            "revoked",
+            "hwid_mismatch",
+            "device_limit",
+            "rate_limited",
+            "fetcher_blocked",
+            "proxy_blocked",
+            "replay_blocked"
+          ]
+        },
+        "errorCode": { "type": "string", "maxLength": 48 },
+        "hwidHash": { "type": "string", "maxLength": 128 },
+        "latencyMs": { "type": "number" },
+        "source": { "type": "string", "enum": ["sandbox", "api"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "projectId",
+        "ownerId",
+        "keyId",
+        "keyCodePreview",
+        "endpoint",
+        "outcome",
+        "errorCode",
+        "hwidHash",
+        "latencyMs",
+        "source",
+        "createdAt"
+      ]
+    },
+    "ScriptRelease": {
+      "title": "Script Release",
+      "description": "Protected script payload version deployed via console or CI/CD deploy token.",
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "version": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "changelog": { "type": "string", "maxLength": 240 },
+        "scriptContent": { "type": "string", "minLength": 1, "maxLength": 750000 },
+        "checksumSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "minLength": 64,
+          "maxLength": 64
+        },
+        "isActive": { "type": "boolean" },
+        "deploySource": { "type": "string", "enum": ["console", "ci_action"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "projectId",
+        "ownerId",
+        "version",
+        "changelog",
+        "scriptContent",
+        "checksumSha256",
+        "isActive",
+        "deploySource",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SecurityEvent": {
+      "title": "Anti-Fetch Security Event",
+      "description": "Blocked scraper, proxy relay, replay attack, or CI deploy security event.",
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "eventType": {
+          "type": "string",
+          "enum": [
+            "fetcher_blocked",
+            "proxy_relay_blocked",
+            "replay_attack",
+            "challenge_failed",
+            "ip_quarantined",
+            "deploy_pushed"
+          ]
+        },
+        "severity": { "type": "string", "enum": ["low", "medium", "high", "critical"] },
+        "reasonCode": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "ipHash": { "type": "string", "maxLength": 128 },
+        "userAgentPreview": { "type": "string", "maxLength": 120 },
+        "endpoint": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "blocked": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "projectId",
+        "ownerId",
+        "eventType",
+        "severity",
+        "reasonCode",
+        "ipHash",
+        "userAgentPreview",
+        "endpoint",
+        "blocked",
+        "createdAt"
+      ]
+    },
+    "HostedScript": {
+      "title": "Hosted Script",
+      "description": "Protected developer source script hosted per project behind license key, HWID, and Anti-Fetch rules.",
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "name": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "slug": {
+          "type": "string",
+          "pattern": "^[a-z0-9\\-]+$",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "language": {
+          "type": "string",
+          "enum": ["lua", "luau", "typescript", "javascript", "python"]
+        },
+        "version": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "scriptContent": { "type": "string", "minLength": 1, "maxLength": 750000 },
+        "checksumSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "minLength": 64,
+          "maxLength": 64
+        },
+        "requireKey": { "type": "boolean" },
+        "antiFetchEnabled": { "type": "boolean" },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "projectId",
+        "ownerId",
+        "name",
+        "slug",
+        "language",
+        "version",
+        "scriptContent",
+        "checksumSha256",
+        "requireKey",
+        "antiFetchEnabled",
+        "isActive",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ServiceIncident": {
+      "title": "Service Incident",
+      "description": "Public transparency incident or scheduled maintenance event for ZeroAuth services and subdomains.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 4, "maxLength": 120 },
+        "component": {
+          "type": "string",
+          "enum": [
+            "api_gateway",
+            "roblox_loader",
+            "hwid_engine",
+            "anti_fetch_shield",
+            "turnstile_gate",
+            "docs_portal",
+            "status_monitor"
+          ]
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["minor", "major", "critical", "maintenance"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["investigating", "identified", "monitoring", "resolved"]
+        },
+        "summary": { "type": "string", "minLength": 4, "maxLength": 500 },
+        "affectedSubdomain": { "type": "string", "maxLength": 80 },
+        "createdBy": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "startedAt": { "type": "string", "maxLength": 40 },
+        "resolvedAt": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "component",
+        "severity",
+        "status",
+        "summary",
+        "affectedSubdomain",
+        "createdBy",
+        "startedAt",
+        "resolvedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/plans/{planId}": {
+      "schema": { "$ref": "#/entities/Plan" },
+      "description": "Subscription tier catalog and limits."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Developer profile and active subscription tier."
+    },
+    "/subscriptions/{subscriptionId}": {
+      "schema": { "$ref": "#/entities/Subscription" },
+      "description": "Developer subscription records, billing periods, and quota usage."
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "Developer script authentication projects."
+    },
+    "/projects/{projectId}/keys/{keyId}": {
+      "schema": { "$ref": "#/entities/LicenseKey" },
+      "description": "License keys belonging to a project."
+    },
+    "/projects/{projectId}/hwids/{hwidId}": {
+      "schema": { "$ref": "#/entities/HwidBinding" },
+      "description": "Hardware device locks bound to project keys."
+    },
+    "/projects/{projectId}/logs/{logId}": {
+      "schema": { "$ref": "#/entities/RequestLog" },
+      "description": "Verification and redemption audit logs for a project."
+    },
+    "/projects/{projectId}/releases/{releaseId}": {
+      "schema": { "$ref": "#/entities/ScriptRelease" },
+      "description": "Protected script releases deployed via console or CI/CD."
+    },
+    "/projects/{projectId}/scripts/{scriptId}": {
+      "schema": { "$ref": "#/entities/HostedScript" },
+      "description": "Hosted developer scripts guarded by license keys and Anti-Fetch rules."
+    },
+    "/projects/{projectId}/security_events/{eventId}": {
+      "schema": { "$ref": "#/entities/SecurityEvent" },
+      "description": "Immutable anti-fetch, proxy-relay, and replay threat events."
+    },
+    "/service_incidents/{incidentId}": {
+      "schema": { "$ref": "#/entities/ServiceIncident" },
+      "description": "Public service incidents and maintenance notices displayed on status.zeroauth.qd.je and the developer monitoring console."
+    },
+    "/discord_config/{configId}": {
+      "schema": { "$ref": "#/entities/DiscordServerConfig" },
+      "description": "Main and backup Discord community server configuration and failover state."
+    }
+  }
+}
